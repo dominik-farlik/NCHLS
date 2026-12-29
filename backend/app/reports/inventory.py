@@ -39,6 +39,8 @@ class LegendColumn:
     classes: list[str]
     restrictions: list[str]
     note: list[str]
+    pictograms: list[str]  # soubory v assets (GHS piktogramy podle CLP)
+    width_cm: float
 
 
 LEGEND: list[LegendColumn] = [
@@ -48,6 +50,8 @@ LEGEND: list[LegendColumn] = [
         ["Acute Tox.1", "Acute Tox.2"],
         ["Nesmí s nimi těhotné", "Kategorie práce 2"],
         ["NUTNÉ ŠKOLENÍ !"],
+        ["ghs06.png"],
+        4.0,
     ),
     LegendColumn(
         "TOXICKÉ",
@@ -55,6 +59,8 @@ LEGEND: list[LegendColumn] = [
         ["Carc., Muta., Repr.", "1A či 1B"],
         ["Nesmí s nimi těhotné ani mladiství"],
         ["Kategorie práce 2"],
+        ["ghs08.png"],
+        3.8,
     ),
     LegendColumn(
         "TOXICKÉ",
@@ -62,6 +68,8 @@ LEGEND: list[LegendColumn] = [
         ["Acute Tox. 3", "STOT SE 1", "STOT RE 1"],
         ["Nesmí s nimi těhotné"],
         ["U STOT SE 1", "je kategorie práce 2"],
+        ["ghs06.png", "ghs08.png"],
+        3.7,
     ),
     LegendColumn(
         "ŽÍRAVÉ",
@@ -69,6 +77,8 @@ LEGEND: list[LegendColumn] = [
         ["Skin Corr. 1A", "Skin Corr. 1B", "Skin Corr. 1C"],
         [],
         [],
+        ["ghs05.png"],
+        2.5,
     ),
     LegendColumn(
         "OSTATNÍ",
@@ -76,6 +86,8 @@ LEGEND: list[LegendColumn] = [
         ["Resp. Sens. 1, Skin. Sens. 1", "Carc. 2,  Muta. 2,  Repr. 2", "STOT SE  2"],
         ["Nesmí s nimi těhotné a kromě STOT SE 2 ani mladiství"],
         ["U Resp. Sens. a Skin. Sens. je kategorie práce 2"],
+        ["ghs07.png", "ghs08.png"],  # Skin Sens. = GHS07, ostatní uvedené = GHS08
+        4.4,
     ),
 ]
 
@@ -204,7 +216,7 @@ def _keep_row_together(row) -> None:
     row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
 
 
-CONTENT_WIDTH_CM = 17.4
+CONTENT_WIDTH_CM = 18.4
 
 
 def _set_widths(table, widths_cm: tuple[float, ...]) -> None:
@@ -281,6 +293,13 @@ def _cell_text(
         run.underline = underline
 
 
+def _add_image(paragraph, filename: str, height_cm: float) -> None:
+    picture = paragraph.add_run().add_picture(str(ASSETS_DIR / filename), height=Cm(height_cm))
+    # Bez výslovné nuly si LibreOffice kolem obrázku přidá vlastní mezery.
+    for side in ("distT", "distB", "distL", "distR"):
+        picture._inline.set(side, "0")
+
+
 def _add_marker(paragraph, marker: Marker, size: float = 10) -> None:
     # Písmeno na barevném podkladu; pevné mezery drží podklad kolem písmena.
     run = paragraph.add_run(f"\u00a0{marker.symbol}\u00a0")
@@ -298,7 +317,7 @@ def render_docx(report: InventoryReport) -> bytes:
     doc = Document()
     section = doc.sections[0]
     section.page_width, section.page_height = Cm(21), Cm(29.7)
-    section.left_margin = section.right_margin = Cm(1.8)
+    section.left_margin = section.right_margin = Cm(1.3)
     section.top_margin = section.bottom_margin = Cm(1.5)
 
     normal = doc.styles["Normal"]
@@ -309,11 +328,11 @@ def render_docx(report: InventoryReport) -> bytes:
     # Hlavička s logy
     hp = _par(doc, space_after=6)
     hp.paragraph_format.tab_stops.add_tab_stop(Cm(CONTENT_WIDTH_CM), WD_TAB_ALIGNMENT.RIGHT)
-    hp.add_run().add_picture(str(ASSETS_DIR / "logo_company.png"), height=Cm(2.2))
+    _add_image(hp, "logo_company.png", 2.2)
     hp.add_run("\t")
-    hp.add_run().add_picture(str(ASSETS_DIR / "logo_sak.png"), height=Cm(2.2))
+    _add_image(hp, "logo_sak.png", 2.2)
     hp.add_run("   ")
-    hp.add_run().add_picture(str(ASSETS_DIR / "logo_iso.png"), height=Cm(2.2))
+    _add_image(hp, "logo_iso.png", 2.2)
 
     _par(doc, f"Inventarizace {report.year}", space_after=6)
     _par(doc, "Aktuální seznam používaných", size=14, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER)
@@ -341,9 +360,16 @@ def render_docx(report: InventoryReport) -> bytes:
         _shade(cell, col.color)
         cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
         _cell_text(cell, [col.title], size=11, bold=True, underline=True)
+        p = cell.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(4)
+        p.paragraph_format.space_after = Pt(0)
+        for pictogram in col.pictograms:
+            _add_image(p, pictogram, 1.2)
         for block in (col.classes, col.restrictions, col.note):
             if block:
-                cell.add_paragraph().paragraph_format.space_after = Pt(0)
+                if block is not col.classes:
+                    cell.add_paragraph().paragraph_format.space_after = Pt(0)
                 for line in block:
                     p = cell.add_paragraph()
                     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -353,7 +379,7 @@ def render_docx(report: InventoryReport) -> bytes:
                     run.font.size = Pt(9)
                     if line.startswith("NUTNÉ"):
                         run.font.size = Pt(11)
-    _set_widths(legend, (3.9, 3.7, 3.7, 2.4, 3.7))
+    _set_widths(legend, tuple(col.width_cm for col in LEGEND))
     _par(doc, space_after=6)
 
     # Tabulka látek
@@ -380,7 +406,7 @@ def render_docx(report: InventoryReport) -> bytes:
             if i:
                 p.add_run(" ")
             _add_marker(p, marker)
-    _set_widths(table, (5.6, 2.9, 6.6, 2.3))
+    _set_widths(table, (6.0, 2.9, 7.2, 2.3))
 
     # Vysvětlivky značek
     p = _par(doc, "Vysvětlivky značek:", size=10, bold=True, space_after=2)

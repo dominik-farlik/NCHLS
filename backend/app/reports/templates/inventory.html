@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Inventarizace {{ report.year }} – {{ report.department_label }}</title>
 <style>
-    @page { size: A4; margin: 1.5cm 1.8cm; }
+    @page { size: A4; margin: 1.5cm 1.3cm; }
     body { font-family: "Times New Roman", "Liberation Serif", Tinos, serif; font-size: 12pt; color: #000; }
     .header { display: flex; justify-content: space-between; align-items: center; }
     .header .company { height: 2.2cm; }
@@ -19,7 +19,8 @@
     td, th { border: 1px solid #000; padding: 2pt 3pt; vertical-align: top; }
 
     .legend td { text-align: center; font-weight: bold; font-size: 9pt; }
-    .legend .title { font-size: 11pt; text-decoration: underline; margin-bottom: 8pt; }
+    .legend .title { font-size: 11pt; text-decoration: underline; margin-bottom: 5pt; }
+    .legend .ghs img { height: 1.2cm; margin: 0 1pt; }
     .legend .block { margin-top: 8pt; }
     .legend .alert { font-size: 11pt; }
 
@@ -67,8 +68,9 @@
     <table class="legend">
         <tr>
         {% for col in legend %}
-            <td style="background-color: {{ col.color }}; width: {{ '22%' if loop.first else ('13%' if col.title == 'ŽÍRAVÉ' else '21%') }}">
+            <td style="background-color: {{ col.color }}; width: {{ col.width_cm }}cm">
                 <div class="title">{{ col.title }}</div>
+                <div class="ghs">{% for img in col.pictograms %}<img src="{{ img }}" alt="">{% endfor %}</div>
                 {% for block in [col.classes, col.restrictions, col.note] if block %}
                 <div class="block">
                     {% for line in block %}<div{% if line.startswith('NUTNÉ') %} class="alert"{% endif %}>{{ line }}</div>{% endfor %}
