@@ -160,7 +160,11 @@ jobs:
             # Jen image aplikace (ne postgres); --quiet, aby se log nezahltil průběhem stahování
             echo "Stahuji image aplikace..."
             docker compose -f docker-compose.prod.yml pull --quiet fastapi nginx
-            echo "Staženo, spouštím..."
+            # Migrace před spuštěním nové verze; když selže, běží dál ta stará.
+            # </dev/null: jinak by příkaz spolkl zbytek tohoto skriptu ze stdin.
+            echo "Staženo, spouštím migrace databáze..."
+            docker compose -f docker-compose.prod.yml run --rm -T -w /app/backend fastapi alembic upgrade head </dev/null
+            echo "Migrace hotové, spouštím..."
             docker compose -f docker-compose.prod.yml up -d
             docker image prune -f
             docker compose -f docker-compose.prod.yml ps
