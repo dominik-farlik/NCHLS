@@ -157,7 +157,7 @@ def build_report(
             name=r.substance.name.strip(),
             amount=format_amount(r.amount, r.substance.unit_name, r.substance.physical_form_name),
             properties=format_properties(r.substance),
-            markers=markers_for(r.substance.properties),
+            markers=markers_for(r.substance),
         )
         for r in records
     ]
@@ -406,7 +406,7 @@ def render_docx(report: InventoryReport) -> bytes:
             if i:
                 p.add_run(" ")
             _add_marker(p, marker)
-    _set_widths(table, (6.0, 2.9, 7.2, 2.3))
+    _set_widths(table, (6.0, 2.9, 6.6, 2.9))
 
     # Vysvětlivky značek
     p = _par(doc, "Vysvětlivky značek:", size=10, bold=True, space_after=2)

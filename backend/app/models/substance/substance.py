@@ -99,6 +99,13 @@ class Substance(Base):
     company_id: Mapped[int | None] = mapped_column(Integer)
     sds: Mapped[str | None] = mapped_column(String, comment="Cesta k souboru SDS na serveru")
 
+    releases_chlorine: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("false"),
+        comment="Uvolňuje chlor při styku s jinou látkou, musí být skladována samostatně",
+    )
+
     hazard_category: Mapped[list["HazardCategory"]] = relationship(
         "HazardCategory", secondary="substance_hazard_category", back_populates="substance"
     )

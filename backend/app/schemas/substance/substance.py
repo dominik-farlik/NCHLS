@@ -19,6 +19,7 @@ class SubstanceBase(BaseModel):
     code: str | None = None
     company_id: int | None = None
     sds: str | None = None
+    releases_chlorine: bool = False
 
 
 class SubstanceCreate(SubstanceBase):

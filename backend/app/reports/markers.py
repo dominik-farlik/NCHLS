@@ -1,14 +1,14 @@
-"""Značky látek v inventarizačním listu: zákaz práce pro těhotné a mladistvé, hořlavost.
+"""Značky látek v inventarizačním listu: zákazy práce, hořlavost, uvolňování chloru.
 
-Pravidla vycházejí z vyhlášky č. 180/2015 Sb. (§ 2 a § 5). Určují se podle třídy a kategorie
+Zákazy pro těhotné a mladistvé vycházejí z vyhlášky č. 180/2015 Sb. (§ 2 a § 5). Určují se podle třídy a kategorie
 nebezpečnosti, ne podle H-vět: některé vlastnosti v DB H-větu navázanou nemají a např. H242
-je společná i pro typy, na které se zákaz nevztahuje.
+je společná i pro typy, na které se zákaz nevztahuje. Uvolňování chloru se z vlastností odvodit
+nedá, zadává se u látky ručně (Substance.releases_chlorine).
 """
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 
-from app.models import Property
+from app.models import Substance
 
 # Třída nebezpečnosti -> kategorie; None znamená všechny kategorie dané třídy.
 Rules = dict[str, frozenset[str] | None]
@@ -21,14 +21,20 @@ class Marker:
     description: str
     rules: Rules
 
-    def applies_to(self, properties: Iterable[Property]) -> bool:
-        for prop in properties:
+    def applies_to(self, substance: Substance) -> bool:
+        for prop in substance.properties:
             if prop.name not in self.rules:
                 continue
             categories = self.rules[prop.name]
             if categories is None or prop.category_name in categories:
                 return True
         return False
+
+
+@dataclass(frozen=True)
+class ChlorineMarker(Marker):
+    def applies_to(self, substance: Substance) -> bool:
+        return substance.releases_chlorine
 
 
 # Zakázáno těhotným i mladistvým
@@ -85,9 +91,14 @@ MARKERS: list[Marker] = [
             "Water-react": None,
         },
     ),
+    ChlorineMarker(
+        "Chl",
+        "#3F6212",
+        "uvolňuje chlor při styku s jinou látkou – musí být skladováno samostatně",
+        {},
+    ),
 ]
 
 
-def markers_for(properties: Iterable[Property]) -> list[Marker]:
-    properties = list(properties)
-    return [marker for marker in MARKERS if marker.applies_to(properties)]
+def markers_for(substance: Substance) -> list[Marker]:
+    return [marker for marker in MARKERS if marker.applies_to(substance)]

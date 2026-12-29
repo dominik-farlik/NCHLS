@@ -46,6 +46,7 @@ function AddSubstance() {
         note: undefined,
         physical_form_name: undefined,
         property_ids: [],
+        releases_chlorine: false,
         sds: undefined,
         sds_revision_year: undefined,
         unit_name: undefined,

@@ -16,6 +16,7 @@ export interface SubstanceRead {
     code?: string;
     company_id?: number;
     sds?: string;
+    releases_chlorine: boolean;
     departments: SubstanceDepartment[];
     hazard_category: HazardCategory[];
 }
@@ -33,6 +34,7 @@ export interface SubstanceCreate {
     code?: string;
     company_id?: number;
     sds?: string;
+    releases_chlorine: boolean;
     hazard_category_ids: number[];
 }
 

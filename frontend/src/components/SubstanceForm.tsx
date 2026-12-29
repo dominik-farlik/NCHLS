@@ -153,6 +153,20 @@ function SubstanceForm({ initialData, handleSubmit, substanceId=null }) {
                     </span>
                 </div>
 
+                <label htmlFor="releases_chlorine" className="flex items-start gap-3 mb-5 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        id="releases_chlorine"
+                        checked={substance.releases_chlorine}
+                        onChange={(e) => setSubstance({...substance, releases_chlorine: e.target.checked})}
+                        className="mt-0.5 h-4 w-4 accent-indigo-600"
+                    />
+                    <span>
+                        <span className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Uvolňuje chlor (Chl)</span>
+                        <span className="block text-sm text-slate-500 dark:text-slate-400">Při styku s jinou látkou uvolňuje chlor, musí být skladována samostatně.</span>
+                    </span>
+                </label>
+
                 <div className="space-y-4">
                     {substance.property_ids && substance.property_ids.length > 0 && (
                         <div className="flex flex-col gap-2">
