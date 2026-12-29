@@ -125,6 +125,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     needs: [ build-backend, build-frontend ]
+    timeout-minutes: 30
     steps:
       - name: Install cloudflared
         run: |
@@ -156,7 +157,10 @@ jobs:
             # Přihlášení k GHCR pomocí GitHub Tokenu
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
           
-            docker compose -f docker-compose.prod.yml pull
+            # Jen image aplikace (ne postgres); --quiet, aby se log nezahltil průběhem stahování
+            echo "Stahuji image aplikace..."
+            docker compose -f docker-compose.prod.yml pull --quiet fastapi nginx
+            echo "Staženo, spouštím..."
             docker compose -f docker-compose.prod.yml up -d
             docker image prune -f
             docker compose -f docker-compose.prod.yml ps
