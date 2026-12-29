@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models import Department, DepartmentSubstance, Substance
+from app.reports.markers import MARKERS, Marker, markers_for
 
 BASE_DIR = Path(__file__).parent
 ASSETS_DIR = BASE_DIR / "assets"
@@ -84,6 +85,7 @@ class InventoryRow:
     name: str
     amount: str
     properties: str
+    markers: list[Marker]
 
 
 @dataclass(frozen=True)
@@ -143,6 +145,7 @@ def build_report(
             name=r.substance.name.strip(),
             amount=format_amount(r.amount, r.substance.unit_name, r.substance.physical_form_name),
             properties=format_properties(r.substance),
+            markers=markers_for(r.substance.properties),
         )
         for r in records
     ]
@@ -171,7 +174,7 @@ def render_pdf(report: InventoryReport) -> bytes:
     from weasyprint import HTML  # import až zde: vyžaduje systémové knihovny (pango)
 
     html = _jinja.get_template("inventory.html").render(
-        report=report, legend=LEGEND, footer_note=FOOTER_NOTE
+        report=report, legend=LEGEND, markers=MARKERS, footer_note=FOOTER_NOTE
     )
     return HTML(string=html, base_url=str(ASSETS_DIR)).write_pdf()
 
@@ -195,6 +198,10 @@ def _repeat_header(row) -> None:
     el = OxmlElement("w:tblHeader")
     el.set(qn("w:val"), "true")
     tr_pr.append(el)
+
+
+def _keep_row_together(row) -> None:
+    row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
 
 
 CONTENT_WIDTH_CM = 17.4
@@ -274,6 +281,19 @@ def _cell_text(
         run.underline = underline
 
 
+def _add_marker(paragraph, marker: Marker, size: float = 10) -> None:
+    # Písmeno na barevném podkladu; pevné mezery drží podklad kolem písmena.
+    run = paragraph.add_run(f"\u00a0{marker.symbol}\u00a0")
+    run.bold = True
+    run.font.size = Pt(size)
+    run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), marker.color.lstrip("#"))
+    run._r.get_or_add_rPr().append(shd)
+
+
 def render_docx(report: InventoryReport) -> bytes:
     doc = Document()
     section = doc.sections[0]
@@ -337,7 +357,7 @@ def render_docx(report: InventoryReport) -> bytes:
     _par(doc, space_after=6)
 
     # Tabulka látek
-    table = doc.add_table(rows=1, cols=3)
+    table = doc.add_table(rows=1, cols=4)
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     _set_borders(table)
     head = table.rows[0]
@@ -345,14 +365,34 @@ def render_docx(report: InventoryReport) -> bytes:
     _cell_text(head.cells[0], ["Název"], size=11, bold=True, align=WD_ALIGN_PARAGRAPH.LEFT)
     _cell_text(head.cells[1], ["Množství", "Kg/L/Ks"], size=11, bold=True)
     _cell_text(head.cells[2], ["Nebezpečné vlastnosti"], size=11, bold=True)
+    _cell_text(head.cells[3], ["Značky"], size=11, bold=True)
     for row in report.rows:
-        cells = table.add_row().cells
+        table_row = table.add_row()
+        _keep_row_together(table_row)
+        cells = table_row.cells
         _cell_text(cells[0], [row.name], size=11, align=WD_ALIGN_PARAGRAPH.LEFT)
         _cell_text(cells[1], [row.amount], size=11)
         _cell_text(cells[2], [row.properties], size=11)
-    _set_widths(table, (6.2, 3.2, 8.0))
+        p = cells[3].paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_after = Pt(0)
+        for i, marker in enumerate(row.markers):
+            if i:
+                p.add_run(" ")
+            _add_marker(p, marker)
+    _set_widths(table, (5.6, 2.9, 6.6, 2.3))
 
-    _par(doc, space_after=6)
+    # Vysvětlivky značek
+    p = _par(doc, "Vysvětlivky značek:", size=10, bold=True, space_after=2)
+    p.paragraph_format.space_before = Pt(8)
+    p.paragraph_format.keep_with_next = True
+    for i, marker in enumerate(MARKERS):
+        p = _par(doc, space_after=2)
+        p.paragraph_format.keep_with_next = i < len(MARKERS) - 1
+        _add_marker(p, marker)
+        p.add_run(f"  {marker.description}").font.size = Pt(10)
+
+    _par(doc, space_after=2)
     _par(doc, f"Datum: {report.date_label}")
     _par(doc, f"Inventarizaci provedl: {report.performed_by}", space_after=10)
     _par(doc, FOOTER_NOTE, size=11, space_after=10)

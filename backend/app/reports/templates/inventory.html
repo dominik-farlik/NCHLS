@@ -29,8 +29,16 @@
     .items th:first-child, .items td:first-child { text-align: left; }
     .items td { text-align: center; }
     .items tr { page-break-inside: avoid; }
-    .items .name { width: 35%; }
-    .items .amount { width: 18%; }
+    .items .name { width: 32%; }
+    .items .amount { width: 17%; }
+    .items .marks { width: 13%; }
+    .items td.marks { white-space: nowrap; }
+
+    .mark { display: inline-block; width: 13pt; padding: 1pt 0; border-radius: 2pt; color: #fff;
+            font-size: 9.5pt; font-weight: bold; line-height: 1.1; text-align: center; }
+    .marks-key { margin-top: 0.35cm; font-size: 10pt; page-break-inside: avoid; }
+    .marks-key p { margin: 0 0 2pt; }
+    .marks-key .mark { margin-right: 4pt; }
 
     .signoff { margin-top: 0.6cm; }
     .signoff p { margin: 0; }
@@ -77,6 +85,7 @@
                 <th class="name">Název</th>
                 <th class="amount">Množství<br>Kg/L/Ks</th>
                 <th>Nebezpečné vlastnosti</th>
+                <th class="marks">Značky</th>
             </tr>
         </thead>
         <tbody>
@@ -85,12 +94,20 @@
                 <td>{{ row.name }}</td>
                 <td>{{ row.amount }}</td>
                 <td>{{ row.properties }}</td>
+                <td class="marks">{% for m in row.markers %}<span class="mark" style="background-color: {{ m.color }}">{{ m.symbol }}</span>{{ " " if not loop.last }}{% endfor %}</td>
             </tr>
         {% else %}
-            <tr><td colspan="3" style="text-align:center">Oddělení nemá v tomto roce evidované žádné látky.</td></tr>
+            <tr><td colspan="4" style="text-align:center">Oddělení nemá v tomto roce evidované žádné látky.</td></tr>
         {% endfor %}
         </tbody>
     </table>
+
+    <div class="marks-key">
+        <p><strong>Vysvětlivky značek:</strong></p>
+        {% for m in markers %}
+        <p><span class="mark" style="background-color: {{ m.color }}">{{ m.symbol }}</span>{{ m.description }}</p>
+        {% endfor %}
+    </div>
 
     <div class="signoff">
         <p>Datum: {{ report.date_label }}</p>
